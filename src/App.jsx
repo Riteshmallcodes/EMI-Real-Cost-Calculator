@@ -17,6 +17,13 @@ export default function App() {
   const [processingFee, setProcessingFee] = useState(199);
   const [lostDiscount, setLostDiscount] = useState(0);
 
+  // Keep dependent fields valid when the price shrinks below them.
+  const handleCashPrice = (price) => {
+    setCashPrice(price);
+    setDownPayment((d) => Math.min(d, Math.max(price - 1000, 0)));
+    setLostDiscount((d) => Math.min(d, Math.max(price - 1, 0)));
+  };
+
   const input = {
     cashPrice, downPayment, months, mode, emi, annualRate,
     processingFee, lostDiscount,
@@ -39,10 +46,9 @@ export default function App() {
             <SliderField
               label="Cash price of the item"
               value={cashPrice}
-              onChange={setCashPrice}
-              min={1000}
-              max={500000}
-              step={500}
+              onChange={handleCashPrice}
+              min={5000}
+              max={5000000}
               money
             />
             <SliderField
@@ -51,7 +57,6 @@ export default function App() {
               onChange={setDownPayment}
               min={0}
               max={Math.max(cashPrice - 1000, 0)}
-              step={500}
               money
             />
             <SliderField
@@ -59,7 +64,7 @@ export default function App() {
               value={months}
               onChange={setMonths}
               min={3}
-              max={60}
+              max={360}
               suffix=" months"
             />
 
@@ -90,8 +95,8 @@ export default function App() {
                 value={emi}
                 onChange={setEmi}
                 min={100}
-                max={50000}
-                step={50}
+                max={500000}
+                floor={100}
                 money
                 hint="We work backwards from this to find the true interest rate."
               />
@@ -113,8 +118,8 @@ export default function App() {
               value={processingFee}
               onChange={setProcessingFee}
               min={0}
-              max={5000}
-              step={1}
+              max={100000}
+              floor={100}
               money
             />
             <SliderField
@@ -122,8 +127,7 @@ export default function App() {
               value={lostDiscount}
               onChange={setLostDiscount}
               min={0}
-              max={50000}
-              step={100}
+              max={1000000}
               money
               hint="For “no-cost EMI”: the discount or cashback you would get for paying in full."
             />

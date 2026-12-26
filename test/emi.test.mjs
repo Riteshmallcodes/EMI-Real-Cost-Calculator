@@ -84,3 +84,50 @@ test('validation catches bad input', () => {
     null,
   );
 });
+
+import { formatRupees } from '../src/lib/format.js';
+import { positionToValue, valueToPosition, roundMoney } from '../src/lib/slider.js';
+
+test('large loans: 10 lakh, car loan, home loan', () => {
+  near(emiFromRate(1000000, 12, 12), 88849, 2, 'EMI 10L 12% 12m');
+  near(emiFromRate(500000, 9, 60), 10379, 2, 'car EMI 5L 9% 60m');
+  near(emiFromRate(5000000, 8.5, 240), 43391, 2, 'home EMI 50L 8.5% 240m');
+  const r = calculateRealCost({
+    cashPrice: 5000000, downPayment: 1000000, months: 240,
+    mode: 'rate', annualRate: 8.5, processingFee: 10000,
+  });
+  assert.equal(r.loanAmount, 4000000);
+  assert.ok(r.totalPaid > 5000000, 'home loan total exceeds price');
+  assert.equal(r.schedule.length, 240);
+  near(r.schedule[239].balance, 0, 0.01, 'home loan ends at zero');
+});
+
+test('Indian formatting of large numbers', () => {
+  assert.equal(formatRupees(100000), '₹1,00,000');
+  assert.equal(formatRupees(1000000), '₹10,00,000');
+  assert.equal(formatRupees(5000000), '₹50,00,000');
+  assert.equal(formatRupees(43391), '₹43,391');
+});
+
+test('log slider reaches big values and stays accurate at small ones', () => {
+  // Ends of travel hit the exact limits.
+  assert.equal(positionToValue(0, 5000, 5000000), 5000);
+  assert.equal(positionToValue(1000, 5000, 5000000), 5000000);
+  // Middle of the slider is a mid-size amount, not 25 lakh (linear bug).
+  const mid = positionToValue(500, 5000, 5000000);
+  assert.ok(mid > 100000 && mid < 250000, `mid slider ~1.6L, got ${mid}`);
+  // Small amounts move in small steps.
+  const a = positionToValue(300, 5000, 5000000);
+  const b = positionToValue(301, 5000, 5000000);
+  assert.ok(b - a <= 1000, `small-end step too big: ${a} -> ${b}`);
+  // Round trip: value -> position -> value stays close.
+  for (const v of [30000, 100000, 500000, 1000000, 5000000]) {
+    const back = positionToValue(valueToPosition(v, 5000, 5000000), 5000, 5000000);
+    assert.ok(Math.abs(back - v) / v < 0.03, `round trip ${v} -> ${back}`);
+  }
+  // Zero-min fields (down payment, fee, discount).
+  assert.equal(positionToValue(0, 0, 1000000), 0);
+  assert.equal(positionToValue(1000, 0, 1000000), 1000000);
+  assert.equal(valueToPosition(0, 0, 1000000), 0);
+  assert.equal(roundMoney(1234567), 1225000);
+});
